@@ -30,21 +30,28 @@ import com.example.viewmodel.MarketplaceViewModel
 fun DeliveryScreen(
     viewModel: MarketplaceViewModel,
     onBack: () -> Unit,
+    onOpenMap: () -> Unit = {},
 ) {
     BackHandler { onBack() }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val selectedState by viewModel.selectedState.collectAsStateWithLifecycle()
     val district by viewModel.selectedDistrict.collectAsStateWithLifecycle()
     val myDeliveriesState by viewModel.myDeliveries.collectAsStateWithLifecycle()
     val pendingState by viewModel.pendingDeliveries.collectAsStateWithLifecycle()
 
     val myDeliveries = (myDeliveriesState as? UiState.Success)?.data ?: emptyList()
     val pending = (pendingState as? UiState.Success)?.data ?: emptyList()
+    val defaultPickup = remember(selectedState, district) {
+        com.example.core.NigeriaLocations.formatLabel(district, selectedState)
+    }
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    var pickup by remember { mutableStateOf("$district, Abuja") }
+    var pickup by remember(defaultPickup) { mutableStateOf(defaultPickup) }
     var dropoff by remember { mutableStateOf("") }
     var parcel by remember { mutableStateOf("") }
     val estFee = remember(pickup, dropoff) { AppConfig.estimateDeliveryFeeNgn(pickup, dropoff) }
+    val zoneLabel = remember(pickup, dropoff) { AppConfig.deliveryZoneLabel(pickup, dropoff) }
 
     Scaffold(
         topBar = {
@@ -59,7 +66,7 @@ fun DeliveryScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(MaterialTheme.colorScheme.background)) {
-            TabRow(selectedTabIndex = selectedTab) {
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Send Parcel") })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("My Runs (${myDeliveries.size})") })
                 Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Rider Board (${pending.size})") })
@@ -74,9 +81,9 @@ fun DeliveryScreen(
                     item {
                         BannerImageCard(
                             drawableRes = R.drawable.img_delivery_banner,
-                            badge = "ABUJA DISPATCH",
+                            badge = "NIGERIA DISPATCH",
                             title = "Send parcels & errands fast.",
-                            subtitle = "Transparent zone-based estimates across all Abuja districts.",
+                            subtitle = "Local, intra-state, and interstate estimates across all 36 states & FCT.",
                         )
                     }
                     item {
@@ -84,18 +91,22 @@ fun DeliveryScreen(
                             Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Map, contentDescription = null, tint = AmberOnContainer)
                                 Text(
-                                    "Live GPS tracking is enabled only when a rider shares genuine location updates. Google Maps API key can be configured in Secrets.",
+                                    "Tap below to open the Nigeria map or launch turn-by-turn routes in Google Maps.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = AmberOnContainer,
+                                    modifier = Modifier.weight(1f),
                                 )
+                                TextButton(onClick = onOpenMap) {
+                                    Text("Map", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
                     item {
-                        OutlinedTextField(value = pickup, onValueChange = { pickup = it }, label = { Text("Pickup address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = pickup, onValueChange = { pickup = it }, label = { Text("Pickup address (City / LGA / State)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                     item {
-                        OutlinedTextField(value = dropoff, onValueChange = { dropoff = it }, label = { Text("Delivery address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = dropoff, onValueChange = { dropoff = it }, label = { Text("Delivery address (City / LGA / State)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                     item {
                         OutlinedTextField(value = parcel, onValueChange = { parcel = it }, label = { Text("Parcel description / instructions") }, minLines = 2, modifier = Modifier.fillMaxWidth())
@@ -107,12 +118,25 @@ fun DeliveryScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text("Estimated Delivery Fee", style = MaterialTheme.typography.labelMedium)
-                                    Text(if (estFee <= 1500L) "Same Abuja District" else "Cross-District Abuja", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(zoneLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text(AppConfig.formatNgn(estFee), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = EmeraldDark)
                             }
+                        }
+                    }
+                    item {
+                        OutlinedButton(
+                            onClick = {
+                                com.example.core.LocationHelper.openDirectionsInGoogleMaps(context, pickup, dropoff)
+                            },
+                            enabled = pickup.trim().length >= 3 && dropoff.trim().length >= 3,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Preview Route in Google Maps")
                         }
                     }
                     item {

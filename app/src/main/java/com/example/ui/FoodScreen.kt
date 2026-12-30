@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,7 +38,11 @@ fun FoodScreen(
     val ordersState by viewModel.myFoodOrders.collectAsStateWithLifecycle()
     val cart by viewModel.cart.collectAsStateWithLifecycle()
     val cartRestaurant by viewModel.cartRestaurant.collectAsStateWithLifecycle()
+    val selectedState by viewModel.selectedState.collectAsStateWithLifecycle()
     val district by viewModel.selectedDistrict.collectAsStateWithLifecycle()
+    val locationLabel = remember(selectedState, district) {
+        com.example.core.NigeriaLocations.formatLabel(district, selectedState)
+    }
     val settingsState by viewModel.platformSettings.collectAsStateWithLifecycle()
 
     val restaurants = (restaurantsState as? UiState.Success)?.data ?: emptyList()
@@ -53,7 +58,7 @@ fun FoodScreen(
     val itemCount = cart.values.sumOf { it.quantity }
 
     if (showCheckout && cartRestaurant != null) {
-        var address by remember { mutableStateOf("$district, Abuja") }
+        var address by remember(locationLabel) { mutableStateOf(locationLabel) }
         var gateway by remember { mutableStateOf("PAYSTACK") }
         val rest = cartRestaurant!!
         AlertDialog(
@@ -63,7 +68,7 @@ fun FoodScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SandboxPaymentBanner(commission)
                     Text(cart.values.joinToString("\n") { "${it.quantity}x ${it.item.name} — ${AppConfig.formatNgn(it.item.priceNgn * it.quantity)}" }, style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Delivery Address in Abuja") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Delivery Address (City / LGA / State)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("PAYSTACK", "FLUTTERWAVE").forEach { gw ->
                             FilterChip(selected = gateway == gw, onClick = { gateway = gw }, label = { Text(gw) })
@@ -125,7 +130,7 @@ fun FoodScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding).background(MaterialTheme.colorScheme.background)) {
-            TabRow(selectedTabIndex = selectedTab) {
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Restaurants") })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Orders (${orders.size})") })
             }
@@ -139,7 +144,7 @@ fun FoodScreen(
                     item {
                         BannerImageCard(
                             drawableRes = R.drawable.img_food_banner,
-                            badge = "ABUJA KITCHENS",
+                            badge = "NIGERIAN KITCHENS",
                             title = "Fresh Nigerian meals, delivered.",
                             subtitle = "Separate food ordering cart with live order tracking.",
                         )
@@ -221,7 +226,7 @@ fun FoodScreen(
                     if (orders.isEmpty()) {
                         item {
                             EmptyStateCard(
-                                icon = Icons.Default.ReceiptLong,
+                                icon = Icons.AutoMirrored.Filled.ReceiptLong,
                                 title = "No food orders yet",
                                 message = "Your food orders and status updates will appear here.",
                             )

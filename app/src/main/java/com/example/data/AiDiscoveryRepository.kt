@@ -41,7 +41,7 @@ class AiDiscoveryRepository {
                 description = "Closest marketplace category group",
             ),
             "subcategory" to Schema.string(description = "Specific service subcategory"),
-            "location" to Schema.string(description = "Extracted Abuja district or neighborhood"),
+            "location" to Schema.string(description = "Extracted Nigerian city, district, LGA, or state"),
             "preferredDate" to Schema.string(description = "Preferred date/urgency extracted from request"),
             "requirements" to Schema.string(description = "Extra details or requirements"),
             "suggestedTitle" to Schema.string(description = "Clean short job title"),
@@ -62,11 +62,11 @@ class AiDiscoveryRepository {
 
     private val systemPrompt = content {
         text(
-            "You are the smart service discovery parser for a universal service marketplace in Abuja, Nigeria. " +
+            "You are the smart service discovery parser for a universal service marketplace across all of Nigeria (all 36 states and FCT Abuja, 774 LGAs). " +
                 "Extract structured job request details from the customer's natural language request. " +
                 "Categories allowed: ${AppConfig.categoryGroups.joinToString(", ") { it.title }}. " +
                 "Subcategories include: ${AppConfig.allSubcategories.joinToString(", ")}. " +
-                "Abuja districts include: ${AppConfig.abujaDistricts.joinToString(", ")}. " +
+                "Include the exact Nigerian neighborhood, LGA, or state mentioned (e.g. Lekki, Lagos; Wuse II, Abuja; GRA, Port Harcourt; Bodija, Ibadan; Kano Municipal, Kano). " +
                 "NEVER invent specific provider names, phone numbers, ratings, or guaranteed prices or availability."
         )
     }
@@ -115,7 +115,7 @@ class AiDiscoveryRepository {
 
     suspend fun parseNaturalRequest(query: String, defaultLocation: String): Result<SmartDiscoveryResult> {
         return try {
-            val prompt = "User location default: $defaultLocation, Abuja. Customer request: $query"
+            val prompt = "User location default: $defaultLocation, Nigeria. Customer request: $query"
             val rawJson = runWithFallback { model ->
                 val buffer = StringBuilder()
                 model.generateContentStream(prompt).collect { chunk ->

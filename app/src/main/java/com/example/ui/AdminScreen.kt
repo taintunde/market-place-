@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -76,7 +77,7 @@ fun AdminScreen(viewModel: MarketplaceViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp) {
+        PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Overview") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Verify (${providers.size})") })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Disputes (${disputes.size})") })
@@ -93,20 +94,20 @@ fun AdminScreen(viewModel: MarketplaceViewModel) {
                 item { Text("Admin Console", style = MaterialTheme.typography.headlineMedium) }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        StatMetricCard("Users", "${users.size}", Icons.Default.People, ElectricBlue, Modifier.weight(1f))
-                        StatMetricCard("Providers", "${providers.size}", Icons.Default.Verified, EmeraldGreen, Modifier.weight(1f))
+                        StatMetricCard("Users", "${users.size}", Icons.Default.People, modifier = Modifier.weight(1f), accent = ElectricBlue)
+                        StatMetricCard("Providers", "${providers.size}", Icons.Default.Verified, modifier = Modifier.weight(1f), accent = EmeraldGreen)
                     }
                 }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        StatMetricCard("Bookings", "${bookings.size}", Icons.Default.Event, ElectricBlue, Modifier.weight(1f))
-                        StatMetricCard("Disputes", "${disputes.count { it.status == "OPEN" }}", Icons.Default.ReportProblem, MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                        StatMetricCard("Bookings", "${bookings.size}", Icons.Default.Event, modifier = Modifier.weight(1f), accent = ElectricBlue)
+                        StatMetricCard("Disputes", "${disputes.count { it.status == "OPEN" }}", Icons.Default.ReportProblem, modifier = Modifier.weight(1f), accent = MaterialTheme.colorScheme.error)
                     }
                 }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        StatMetricCard("GMV (Sandbox)", AppConfig.formatNgn(totalVolume), Icons.Default.Payments, EmeraldDark, Modifier.weight(1f))
-                        StatMetricCard("Revenue", AppConfig.formatNgn(platformRevenue), Icons.Default.TrendingUp, EmeraldGreen, Modifier.weight(1f))
+                        StatMetricCard("GMV (Sandbox)", AppConfig.formatNgn(totalVolume), Icons.Default.Payments, modifier = Modifier.weight(1f), accent = EmeraldDark)
+                        StatMetricCard("Revenue", AppConfig.formatNgn(platformRevenue), Icons.AutoMirrored.Filled.TrendingUp, modifier = Modifier.weight(1f), accent = EmeraldGreen)
                     }
                 }
                 item {

@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,6 +36,7 @@ class MainActivity : ComponentActivity() {
 
         // Configure Firebase App Check with launch intent before UI, ViewModels, or Firebase calls.
         configureAppCheck(this, intent)
+        com.example.core.NigeriaLocations.loadStates(this)
         enableEdgeToEdge()
 
         setContent {
@@ -47,12 +50,12 @@ class MainActivity : ComponentActivity() {
 private enum class AppTab(val label: String, val icon: ImageVector, val testTag: String) {
     HOME("Home", Icons.Default.Home, "nav_home"),
     EXPLORE("Explore", Icons.Default.Search, "nav_explore"),
-    REQUESTS("Requests", Icons.Default.Assignment, "nav_requests"),
-    MESSAGES("Messages", Icons.Default.Chat, "nav_messages"),
+    REQUESTS("Requests", Icons.AutoMirrored.Filled.Assignment, "nav_requests"),
+    MESSAGES("Messages", Icons.AutoMirrored.Filled.Chat, "nav_messages"),
     PROFILE("Profile", Icons.Default.Person, "nav_profile"),
 }
 
-private enum class OverlayModule { NONE, FOOD, DELIVERY }
+private enum class OverlayModule { NONE, FOOD, DELIVERY, MAP }
 
 @Composable
 private fun AppRoot() {
@@ -111,29 +114,29 @@ private fun MarketplaceShell(viewModel: MarketplaceViewModel) {
             WorkspaceMode.CUSTOMER -> listOf(
                 Triple(AppTab.HOME, "Home", Icons.Default.Home),
                 Triple(AppTab.EXPLORE, "Explore", Icons.Default.Search),
-                Triple(AppTab.REQUESTS, "Requests", Icons.Default.Assignment),
-                Triple(AppTab.MESSAGES, "Messages", Icons.Default.Chat),
+                Triple(AppTab.REQUESTS, "Requests", Icons.AutoMirrored.Filled.Assignment),
+                Triple(AppTab.MESSAGES, "Messages", Icons.AutoMirrored.Filled.Chat),
                 Triple(AppTab.PROFILE, "Profile", Icons.Default.Person),
             )
             WorkspaceMode.PROVIDER -> listOf(
                 Triple(AppTab.HOME, "Dashboard", Icons.Default.Dashboard),
                 Triple(AppTab.EXPLORE, "Explore", Icons.Default.Search),
                 Triple(AppTab.REQUESTS, "Jobs", Icons.Default.Work),
-                Triple(AppTab.MESSAGES, "Messages", Icons.Default.Chat),
+                Triple(AppTab.MESSAGES, "Messages", Icons.AutoMirrored.Filled.Chat),
                 Triple(AppTab.PROFILE, "Profile", Icons.Default.Person),
             )
             WorkspaceMode.BUSINESS -> listOf(
                 Triple(AppTab.HOME, "Business", Icons.Default.Business),
                 Triple(AppTab.EXPLORE, "Services", Icons.Default.Storefront),
-                Triple(AppTab.REQUESTS, "Requests", Icons.Default.Assignment),
-                Triple(AppTab.MESSAGES, "Messages", Icons.Default.Chat),
+                Triple(AppTab.REQUESTS, "Requests", Icons.AutoMirrored.Filled.Assignment),
+                Triple(AppTab.MESSAGES, "Messages", Icons.AutoMirrored.Filled.Chat),
                 Triple(AppTab.PROFILE, "Profile", Icons.Default.Person),
             )
             WorkspaceMode.ADMIN -> listOf(
                 Triple(AppTab.HOME, "Admin", Icons.Default.AdminPanelSettings),
                 Triple(AppTab.EXPLORE, "Explore", Icons.Default.Search),
-                Triple(AppTab.REQUESTS, "Jobs", Icons.Default.Assignment),
-                Triple(AppTab.MESSAGES, "Messages", Icons.Default.Chat),
+                Triple(AppTab.REQUESTS, "Jobs", Icons.AutoMirrored.Filled.Assignment),
+                Triple(AppTab.MESSAGES, "Messages", Icons.AutoMirrored.Filled.Chat),
                 Triple(AppTab.PROFILE, "Profile", Icons.Default.Person),
             )
         }
@@ -162,7 +165,12 @@ private fun MarketplaceShell(viewModel: MarketplaceViewModel) {
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when (overlay) {
                 OverlayModule.FOOD -> FoodScreen(viewModel = viewModel, onBack = { overlay = OverlayModule.NONE })
-                OverlayModule.DELIVERY -> DeliveryScreen(viewModel = viewModel, onBack = { overlay = OverlayModule.NONE })
+                OverlayModule.DELIVERY -> DeliveryScreen(
+                    viewModel = viewModel,
+                    onBack = { overlay = OverlayModule.NONE },
+                    onOpenMap = { overlay = OverlayModule.MAP },
+                )
+                OverlayModule.MAP -> MapDiscoveryScreen(viewModel = viewModel, onBack = { overlay = OverlayModule.NONE })
                 OverlayModule.NONE -> when (activeTab) {
                     AppTab.HOME -> when (workspaceMode) {
                         WorkspaceMode.CUSTOMER -> HomeScreen(
@@ -173,6 +181,7 @@ private fun MarketplaceShell(viewModel: MarketplaceViewModel) {
                             },
                             onOpenFood = { overlay = OverlayModule.FOOD },
                             onOpenDelivery = { overlay = OverlayModule.DELIVERY },
+                            onOpenMap = { overlay = OverlayModule.MAP },
                             onOpenPostJob = { discovery ->
                                 prefillDiscovery = discovery
                                 activeTab = AppTab.REQUESTS
@@ -189,6 +198,7 @@ private fun MarketplaceShell(viewModel: MarketplaceViewModel) {
                         onOpenMessages = { activeTab = AppTab.MESSAGES },
                         onOpenFood = { overlay = OverlayModule.FOOD },
                         onOpenDelivery = { overlay = OverlayModule.DELIVERY },
+                        onOpenMap = { overlay = OverlayModule.MAP },
                     )
                     AppTab.REQUESTS -> when (workspaceMode) {
                         WorkspaceMode.PROVIDER -> ProviderScreen(viewModel)

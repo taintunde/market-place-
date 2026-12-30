@@ -156,9 +156,9 @@ fun VerifiedBadge(verificationStatus: String) {
 @Composable
 fun SectionHeader(
     title: String,
+    modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -179,9 +179,9 @@ fun EmptyStateCard(
     icon: ImageVector,
     title: String,
     message: String,
+    modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -218,8 +218,8 @@ fun StatMetricCard(
     label: String,
     value: String,
     icon: ImageVector,
-    accent: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier,
+    accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     Card(
         modifier = modifier,

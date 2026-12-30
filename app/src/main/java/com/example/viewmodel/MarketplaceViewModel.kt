@@ -4,9 +4,11 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.AppConfig
+import com.example.core.NigeriaLocations
 import com.example.data.*
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -14,6 +16,7 @@ enum class WorkspaceMode { CUSTOMER, PROVIDER, BUSINESS, ADMIN }
 
 data class CartEntry(val item: FoodMenuItem, val quantity: Int)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MarketplaceViewModel(
     val currentUserId: String,
     val userEmail: String,
@@ -30,8 +33,17 @@ class MarketplaceViewModel(
     private val _workspaceMode = MutableStateFlow(WorkspaceMode.CUSTOMER)
     val workspaceMode: StateFlow<WorkspaceMode> = _workspaceMode.asStateFlow()
 
-    private val _selectedDistrict = MutableStateFlow(AppConfig.abujaDistricts.first())
+    private val _selectedState = MutableStateFlow(NigeriaLocations.DEFAULT_STATE)
+    val selectedState: StateFlow<String> = _selectedState.asStateFlow()
+
+    private val _selectedDistrict = MutableStateFlow(NigeriaLocations.DEFAULT_AREA)
     val selectedDistrict: StateFlow<String> = _selectedDistrict.asStateFlow()
+
+    private val _selectedCoords = MutableStateFlow(9.0765 to 7.3986)
+    val selectedCoords: StateFlow<Pair<Double, Double>> = _selectedCoords.asStateFlow()
+
+    private val _isGpsLocation = MutableStateFlow(false)
+    val isGpsLocation: StateFlow<Boolean> = _isGpsLocation.asStateFlow()
 
     private val _selectedCategoryFilter = MutableStateFlow<String?>(null)
     val selectedCategoryFilter: StateFlow<String?> = _selectedCategoryFilter.asStateFlow()
@@ -193,7 +205,33 @@ class MarketplaceViewModel(
 
     fun setDistrict(district: String) {
         _selectedDistrict.value = district
+        val matched = NigeriaLocations.findState(district)
+        if (matched != null) {
+            _selectedState.value = matched.name
+            _selectedCoords.value = NigeriaLocations.coordinatesForText(district)
+        }
+        _isGpsLocation.value = false
     }
+
+    fun setNigeriaLocation(
+        state: String,
+        area: String,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        isGps: Boolean = false,
+    ) {
+        _selectedState.value = state
+        _selectedDistrict.value = area
+        _selectedCoords.value = if (latitude != null && longitude != null) {
+            latitude to longitude
+        } else {
+            NigeriaLocations.coordinatesForText(NigeriaLocations.formatLabel(area, state))
+        }
+        _isGpsLocation.value = isGps
+    }
+
+    fun currentLocationLabel(): String =
+        NigeriaLocations.formatLabel(_selectedDistrict.value, _selectedState.value)
 
     fun setCategoryFilter(category: String?) {
         _selectedCategoryFilter.value = category
@@ -211,7 +249,7 @@ class MarketplaceViewModel(
         }
         viewModelScope.launch {
             _aiState.value = UiState.Loading
-            aiRepo.parseNaturalRequest(query.trim(), _selectedDistrict.value)
+            aiRepo.parseNaturalRequest(query.trim(), currentLocationLabel())
                 .onSuccess { _aiState.value = UiState.Success(it) }
                 .onFailure { _aiState.value = UiState.Error(it.localizedMessage ?: "AI discovery failed") }
         }

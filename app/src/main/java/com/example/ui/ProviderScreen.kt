@@ -106,7 +106,7 @@ fun ProviderScreen(viewModel: MarketplaceViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Business / Pro Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = headline, onValueChange = { headline = it }, label = { Text("Headline (e.g. Certified Electrician)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Abuja District") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Nigeria Location (City / LGA / State)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = rate, onValueChange = { rate = it.filter(Char::isDigit) }, label = { Text("Hourly Rate (₦)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = bio, onValueChange = { bio = it }, label = { Text("Bio & experience") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -152,7 +152,7 @@ fun ProviderScreen(viewModel: MarketplaceViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp) {
+        PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Dashboard") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Jobs (${openJobs.size})") })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Services (${myServices.size})") })
@@ -179,14 +179,14 @@ fun ProviderScreen(viewModel: MarketplaceViewModel) {
                 }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        StatMetricCard("Total Bookings", "${bookings.size}", Icons.Default.Work, ElectricBlue, Modifier.weight(1f))
-                        StatMetricCard("Completed", "$completedJobs", Icons.Default.CheckCircle, EmeraldGreen, Modifier.weight(1f))
+                        StatMetricCard("Total Bookings", "${bookings.size}", Icons.Default.Work, modifier = Modifier.weight(1f), accent = ElectricBlue)
+                        StatMetricCard("Completed", "$completedJobs", Icons.Default.CheckCircle, modifier = Modifier.weight(1f), accent = EmeraldGreen)
                     }
                 }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        StatMetricCard("Pending", "$pendingBookings", Icons.Default.Schedule, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                        StatMetricCard("Net Revenue", AppConfig.formatNgn(grossRevenue), Icons.Default.AccountBalanceWallet, EmeraldDark, Modifier.weight(1f))
+                        StatMetricCard("Pending", "$pendingBookings", Icons.Default.Schedule, modifier = Modifier.weight(1f), accent = MaterialTheme.colorScheme.primary)
+                        StatMetricCard("Net Revenue", AppConfig.formatNgn(grossRevenue), Icons.Default.AccountBalanceWallet, modifier = Modifier.weight(1f), accent = EmeraldDark)
                     }
                 }
                 item { SectionHeader("Incoming Bookings") }
@@ -195,7 +195,7 @@ fun ProviderScreen(viewModel: MarketplaceViewModel) {
                         EmptyStateCard(
                             icon = Icons.Default.CalendarToday,
                             title = "No incoming bookings",
-                            message = "Publish services or submit quotes on open jobs to win customers in Abuja.",
+                            message = "Publish services or submit quotes on open jobs to win customers across Nigeria.",
                         )
                     }
                 } else {
@@ -232,7 +232,7 @@ fun ProviderScreen(viewModel: MarketplaceViewModel) {
                         EmptyStateCard(
                             icon = Icons.Default.WorkOutline,
                             title = "No open job requests",
-                            message = "When customers post jobs in Abuja, they appear here for quotes.",
+                            message = "When customers post jobs anywhere in Nigeria, they appear here for quotes.",
                         )
                     }
                 } else {
@@ -386,7 +386,7 @@ private fun CreateServiceDialog(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = priceText, onValueChange = { priceText = it.filter(Char::isDigit) }, label = { Text("Price (₦)") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("District") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("City / State") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
             }
         },

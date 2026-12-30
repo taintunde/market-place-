@@ -32,6 +32,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.AppConfig
@@ -95,6 +96,8 @@ fun attemptAutoSignIn(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (_: NoCredentialException) {
+            onUnauthenticated()
         } catch (_: Exception) {
             onUnauthenticated()
         }
@@ -134,6 +137,9 @@ fun onGoogleSignInClicked(
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
+        } catch (e: NoCredentialException) {
+            Log.w("Auth", "No Google credentials found on device: ${e.message}", e)
+            onAuthError("No Google account found on this device. Add a Google account in Settings and try again.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -208,7 +214,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     ) {
                         Icon(Icons.Default.LocationOn, contentDescription = null, tint = EmeraldGreen, modifier = Modifier.size(16.dp))
                         Text(
-                            text = "Abuja, Nigeria Pilot",
+                            text = "Nigeria • All 36 States & FCT",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
@@ -223,7 +229,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Book verified professionals, post custom jobs, order Abuja cuisine, and arrange dispatch deliveries — all from one account.",
+                    text = "Book verified professionals, post custom jobs, order local cuisine, and arrange dispatch deliveries across Nigeria — all from one account.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f),
                     textAlign = TextAlign.Center,
@@ -248,7 +254,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 ) {
                     AuthTrustItem(Icons.Default.Verified, "Verified Pros")
                     AuthTrustItem(Icons.Default.Shield, "Safe Rules")
-                    AuthTrustItem(Icons.Default.LocationOn, "15 Districts")
+                    AuthTrustItem(Icons.Default.LocationOn, "774 LGAs")
                 }
             }
 

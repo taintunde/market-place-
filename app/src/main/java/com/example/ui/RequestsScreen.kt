@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -100,7 +101,7 @@ fun RequestsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        TabRow(selectedTabIndex = selectedTab) {
+        PrimaryTabRow(selectedTabIndex = selectedTab) {
             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Post Job") })
             Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("My Jobs (${myJobs.size})") })
             Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Bookings (${bookings.size})") })
@@ -125,9 +126,9 @@ fun RequestsScreen(
                 if (myJobs.isEmpty()) {
                     item {
                         EmptyStateCard(
-                            icon = Icons.Default.Assignment,
+                            icon = Icons.AutoMirrored.Filled.Assignment,
                             title = "No custom jobs yet",
-                            message = "Post what you need and compare quotations from Abuja providers.",
+                            message = "Post what you need and compare quotations from providers across Nigeria.",
                             actionLabel = "Post a Job",
                             onAction = { selectedTab = 0 },
                         )
@@ -256,7 +257,7 @@ private fun PostJobForm(
         item {
             Text("Post a Custom Job", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Describe your task and receive competitive quotes from verified Abuja professionals.",
+                "Describe your task and receive competitive quotes from verified professionals across Nigeria.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -277,7 +278,7 @@ private fun PostJobForm(
             OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Job description") }, minLines = 3, modifier = Modifier.fillMaxWidth())
         }
         item {
-            OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Location (Abuja District / Address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Location (City / LGA / State in Nigeria)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

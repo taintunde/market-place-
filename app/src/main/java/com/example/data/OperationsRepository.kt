@@ -242,7 +242,7 @@ class OperationsRepository(
                     "pickupAddress" to pickupAddress.trim().take(200),
                     "dropoffAddress" to dropoffAddress.trim().take(200),
                     "parcelDescription" to parcelDescription.trim().take(400),
-                    "distanceZone" to if (estFee <= 1500L) "Same Abuja District" else "Cross-District Abuja",
+                    "distanceZone" to AppConfig.deliveryZoneLabel(pickupAddress, dropoffAddress),
                     "estimatedFeeNgn" to estFee,
                     "status" to "PENDING",
                     "paymentStatus" to "UNPAID",

@@ -43,7 +43,7 @@ fun BusinessScreen(viewModel: MarketplaceViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Registered Business Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Primary Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Abuja HQ District") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("HQ Location (City / State)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = cac, onValueChange = { cac = it }, label = { Text("CAC Number (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 }
@@ -108,7 +108,7 @@ fun BusinessScreen(viewModel: MarketplaceViewModel) {
                 EmptyStateCard(
                     icon = Icons.Default.Business,
                     title = "No business organisations yet",
-                    message = "Register your Abuja company to manage multiple employees, CAC verification, and team bookings.",
+                    message = "Register your Nigerian company to manage multiple employees, CAC verification, and team bookings.",
                     actionLabel = "Register Business",
                     onAction = { showRegisterBiz = true },
                 )

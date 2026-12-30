@@ -9,7 +9,7 @@ import java.util.Locale
  */
 object AppConfig {
     const val DEFAULT_BRAND_NAME = "Service Marketplace"
-    const val DEFAULT_CITY = "Abuja, Nigeria"
+    const val DEFAULT_CITY = "Nigeria (All 36 States & FCT)"
     const val DEFAULT_COMMISSION_PERCENT = 12
     const val DEFAULT_PRO_PLAN_NGN = 8500L
     const val DEFAULT_BUSINESS_PLAN_NGN = 25000L
@@ -153,10 +153,32 @@ object AppConfig {
     }
 
     fun estimateDeliveryFeeNgn(pickup: String, dropoff: String): Long {
+        val states = NigeriaLocations.getStates()
+        val pState = NigeriaLocations.findState(pickup, states)
+        val dState = NigeriaLocations.findState(dropoff, states)
         val sameDistrict = abujaDistricts.any {
             pickup.contains(it, ignoreCase = true) && dropoff.contains(it, ignoreCase = true)
         }
-        return if (sameDistrict) 1500L else 2800L
+        return when {
+            sameDistrict || (pickup.isNotBlank() && pickup.trim().equals(dropoff.trim(), ignoreCase = true)) -> 1500L
+            pState != null && dState != null && pState.name != dState.name -> {
+                val km = NigeriaLocations.haversineKm(pState.latitude, pState.longitude, dState.latitude, dState.longitude)
+                (3500L + (km * 12).toLong()).coerceAtMost(25000L)
+            }
+            else -> 2800L
+        }
+    }
+
+    fun deliveryZoneLabel(pickup: String, dropoff: String): String {
+        val states = NigeriaLocations.getStates()
+        val pState = NigeriaLocations.findState(pickup, states)
+        val dState = NigeriaLocations.findState(dropoff, states)
+        return when {
+            pState != null && dState != null && pState.name != dState.name -> "Interstate (${pState.name} → ${dState.name})"
+            estimateDeliveryFeeNgn(pickup, dropoff) <= 1500L -> "Same Local Area"
+            pState != null -> "Intra-State (${pState.name})"
+            else -> "Cross-District Nigeria"
+        }
     }
 
     fun calculateCommissionNgn(amountNgn: Long, commissionPercent: Int): Long =

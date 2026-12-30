@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,12 +35,18 @@ fun HomeScreen(
     onOpenExplore: (String?) -> Unit,
     onOpenFood: () -> Unit,
     onOpenDelivery: () -> Unit,
+    onOpenMap: () -> Unit,
     onOpenPostJob: (SmartDiscoveryResult?) -> Unit,
     onOpenMessages: () -> Unit,
     onOpenNotifications: () -> Unit,
 ) {
     val userState by viewModel.userAccount.collectAsStateWithLifecycle()
+    val selectedState by viewModel.selectedState.collectAsStateWithLifecycle()
     val district by viewModel.selectedDistrict.collectAsStateWithLifecycle()
+    val isGps by viewModel.isGpsLocation.collectAsStateWithLifecycle()
+    val locationLabel = remember(selectedState, district) {
+        com.example.core.NigeriaLocations.formatLabel(district, selectedState)
+    }
     val servicesState by viewModel.services.collectAsStateWithLifecycle()
     val providersState by viewModel.providers.collectAsStateWithLifecycle()
     val bookingsState by viewModel.customerBookings.collectAsStateWithLifecycle()
@@ -61,9 +68,12 @@ fun HomeScreen(
     var bookingService by remember { mutableStateOf<ServiceListing?>(null) }
 
     if (showDistrictPicker) {
-        DistrictPickerDialog(
-            current = district,
-            onSelect = { viewModel.setDistrict(it) },
+        NigeriaLocationPickerDialog(
+            currentState = selectedState,
+            currentArea = district,
+            onSelect = { st, area, lat, lng, gps ->
+                viewModel.setNigeriaLocation(st, area, lat, lng, gps)
+            },
             onDismiss = { showDistrictPicker = false },
         )
     }
@@ -118,28 +128,43 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(Icons.Default.LocationOn, contentDescription = "Change district", tint = EmeraldGreen, modifier = Modifier.size(16.dp))
+                        Icon(
+                            if (isGps) Icons.Default.MyLocation else Icons.Default.LocationOn,
+                            contentDescription = "Change Nigeria location",
+                            tint = EmeraldGreen,
+                            modifier = Modifier.size(16.dp),
+                        )
                         Text(
-                            text = "$district, Abuja",
+                            text = locationLabel,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                     }
                 }
-                IconButton(
-                    onClick = onOpenNotifications,
-                    modifier = Modifier.testTag("notifications_button"),
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (unreadCount > 0) {
-                                Badge { Text(unreadCount.coerceAtMost(9).toString()) }
-                            }
-                        }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onOpenMap,
+                        modifier = Modifier.testTag("home_open_map_button"),
                     ) {
-                        Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                        Icon(Icons.Default.Map, contentDescription = "Open Nigeria Map", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(
+                        onClick = onOpenNotifications,
+                        modifier = Modifier.testTag("notifications_button"),
+                    ) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadCount > 0) {
+                                    Badge { Text(unreadCount.coerceAtMost(9).toString()) }
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                        }
                     }
                 }
             }
@@ -149,9 +174,9 @@ fun HomeScreen(
         item {
             BannerImageCard(
                 drawableRes = R.drawable.img_hero_marketplace,
-                badge = "ABUJA PILOT",
+                badge = "NIGERIA • 36 STATES & FCT",
                 title = "Everything you need, trusted pros.",
-                subtitle = "Book verified services, post custom jobs, order meals, or send parcels across Abuja.",
+                subtitle = "Book verified services, post custom jobs, order meals, or send parcels across all 774 LGAs in Nigeria.",
                 onClick = { onOpenExplore(null) },
             )
         }
@@ -186,7 +211,7 @@ fun HomeScreen(
                         onValueChange = { aiQuery = it },
                         placeholder = {
                             Text(
-                                "e.g. Electrician in Gwarinpa for ceiling fan tomorrow",
+                                "e.g. Electrician in Lekki Lagos or plumber in Wuse II Abuja",
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -208,7 +233,7 @@ fun HomeScreen(
                                 onClick = { viewModel.runSmartDiscovery(aiQuery) },
                                 modifier = Modifier.testTag("ai_discover_button"),
                             ) {
-                                Icon(Icons.Default.ArrowForward, contentDescription = "Analyze request", tint = ElectricBlue)
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Analyze request", tint = ElectricBlue)
                             }
                         },
                     )
@@ -291,7 +316,7 @@ fun HomeScreen(
 
         // Service Category Grid (6 categories)
         item {
-            SectionHeader("Service Categories", "Explore all", onAction = { onOpenExplore(null) })
+            SectionHeader("Service Categories", actionLabel = "Explore all", onAction = { onOpenExplore(null) })
             Spacer(Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppConfig.categoryGroups.chunked(3).forEach { rowItems ->
@@ -370,7 +395,7 @@ fun HomeScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 QuickModuleCard(
                     title = "Food & Catering",
-                    subtitle = "Abuja kitchens",
+                    subtitle = "Local kitchens",
                     drawableRes = R.drawable.img_food_banner,
                     modifier = Modifier.weight(1f).testTag("open_food_card"),
                     onClick = onOpenFood,
@@ -387,7 +412,7 @@ fun HomeScreen(
 
         // Popular Services from Live Firestore
         item {
-            SectionHeader("Listed Services", "See all", onAction = { onOpenExplore(null) })
+            SectionHeader("Listed Services", actionLabel = "See all", onAction = { onOpenExplore(null) })
         }
         if (services.isEmpty()) {
             item {

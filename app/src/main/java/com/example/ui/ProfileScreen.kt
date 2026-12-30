@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,15 +45,22 @@ fun ProfileScreen(
     val payments = (paymentsState as? UiState.Success)?.data ?: emptyList()
     val notifs = (notifsState as? UiState.Success)?.data ?: emptyList()
 
+    val selectedState by viewModel.selectedState.collectAsStateWithLifecycle()
     var name by remember(account?.displayName) { mutableStateOf(account?.displayName.orEmpty()) }
     var phone by remember(account?.phone) { mutableStateOf(account?.phone.orEmpty()) }
     var location by remember(account?.location) { mutableStateOf(account?.location ?: AppConfig.abujaDistricts.first()) }
+    var chosenState by remember(selectedState) { mutableStateOf(selectedState) }
     var showDistrictPicker by remember { mutableStateOf(false) }
 
     if (showDistrictPicker) {
-        DistrictPickerDialog(
-            current = location,
-            onSelect = { location = it },
+        NigeriaLocationPickerDialog(
+            currentState = chosenState,
+            currentArea = location,
+            onSelect = { st, area, lat, lng, gps ->
+                chosenState = st
+                location = com.example.core.NigeriaLocations.formatLabel(area, st)
+                viewModel.setNigeriaLocation(st, area, lat, lng, gps)
+            },
             onDismiss = { showDistrictPicker = false },
         )
     }
@@ -144,7 +152,7 @@ fun ProfileScreen(
                     OutlinedButton(onClick = { showDistrictPicker = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("District: $location, Abuja")
+                        Text("Location: ${com.example.core.NigeriaLocations.formatLabel(location, chosenState)}")
                     }
                     Button(
                         onClick = {
@@ -208,7 +216,7 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth().height(50.dp).testTag("sign_out_button"),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) {
-                Icon(Icons.Default.Logout, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Sign Out")
             }
