@@ -1,0 +1,811 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isVerifiedEmail(email) {
+      return isSignedIn()
+        && ('email_verified' in request.auth.token)
+        && request.auth.token.email_verified == true
+        && ('email' in request.auth.token)
+        && request.auth.token.email == email;
+    }
+    function isAdmin() {
+      return isSignedIn() && (
+        isVerifiedEmail('taintunde@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+    function isIntRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUser(data) {
+      return isStr(data.userId, 1, 128) &&
+        isStr(data.displayName, 1, 100) &&
+        isOptStr(data, 'email', 160) &&
+        isOptStr(data, 'phone', 30) &&
+        isStr(data.location, 1, 80) &&
+        data.role in ['CUSTOMER', 'PROVIDER', 'BUSINESS_OWNER', 'BUSINESS_EMPLOYEE', 'ADMIN', 'SUPPORT'] &&
+        (!('roles' in data) || (data.roles is list && data.roles.size() <= 6 && (data.roles.size() == 0 || data.roles[0] is string))) &&
+        isOptStr(data, 'photoUrl', 500) &&
+        (!('emailVerifiedFlag' in data) || data.emailVerifiedFlag is bool) &&
+        (!('phoneVerifiedFlag' in data) || data.phoneVerifiedFlag is bool) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProviderProfile(data) {
+      return isStr(data.userId, 1, 128) &&
+        isStr(data.displayName, 2, 100) &&
+        isOptStr(data, 'headline', 140) &&
+        isStr(data.category, 2, 80) &&
+        isStr(data.location, 2, 80) &&
+        isOptStr(data, 'bio', 600) &&
+        (!('hourlyRateNgn' in data) || isIntRange(data.hourlyRateNgn, 0, 5000000)) &&
+        (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+        (!('reviewCount' in data) || isIntRange(data.reviewCount, 0, 1000000)) &&
+        (!('completedJobs' in data) || isIntRange(data.completedJobs, 0, 1000000)) &&
+        data.verificationStatus in ['UNVERIFIED', 'IDENTITY_PENDING', 'IDENTITY_VERIFIED', 'BUSINESS_PENDING', 'BUSINESS_VERIFIED'] &&
+        data.planTier in ['FREE', 'PROFESSIONAL', 'BUSINESS'] &&
+        isOptStr(data, 'businessId', 128) &&
+        data.available is bool &&
+        (!('portfolioLabels' in data) || (data.portfolioLabels is list && data.portfolioLabels.size() <= 10 && (data.portfolioLabels.size() == 0 || data.portfolioLabels[0] is string))) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBusiness(data) {
+      return isStr(data.ownerId, 1, 128) &&
+        isStr(data.name, 2, 120) &&
+        isStr(data.category, 2, 80) &&
+        isStr(data.location, 2, 80) &&
+        isOptStr(data, 'description', 800) &&
+        isOptStr(data, 'cacNumber', 40) &&
+        data.verificationStatus in ['UNVERIFIED', 'BUSINESS_PENDING', 'BUSINESS_VERIFIED'] &&
+        data.planTier in ['FREE', 'PROFESSIONAL', 'BUSINESS'] &&
+        data.memberUids is list && data.memberUids.size() <= 20 && (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBusinessEmployee(data) {
+      return isStr(data.businessId, 1, 128) &&
+        isStr(data.ownerId, 1, 128) &&
+        isStr(data.employeeEmail, 3, 160) &&
+        isStr(data.employeeName, 1, 100) &&
+        isStr(data.roleTitle, 1, 60) &&
+        data.status in ['INVITED', 'ACTIVE', 'SUSPENDED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidServiceCategory(data) {
+      return isStr(data.name, 2, 80) &&
+        isStr(data.group, 2, 80) &&
+        isOptStr(data, 'description', 300) &&
+        isOptStr(data, 'iconKey', 40) &&
+        (!('sortOrder' in data) || isIntRange(data.sortOrder, 0, 500)) &&
+        data.active is bool;
+    }
+
+    function isValidService(data) {
+      return isStr(data.providerId, 1, 128) &&
+        isStr(data.providerName, 1, 100) &&
+        isOptStr(data, 'businessId', 128) &&
+        isStr(data.title, 2, 120) &&
+        isStr(data.category, 2, 80) &&
+        isOptStr(data, 'subcategory', 80) &&
+        isOptStr(data, 'description', 1000) &&
+        data.pricingMethod in ['FIXED', 'HOURLY', 'QUOTE'] &&
+        isIntRange(data.priceNgn, 0, 50000000) &&
+        isStr(data.location, 2, 80) &&
+        isOptStr(data, 'availability', 120) &&
+        (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+        (!('reviewCount' in data) || isIntRange(data.reviewCount, 0, 1000000)) &&
+        isOptStr(data, 'verificationStatus', 40) &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJob(data) {
+      return isStr(data.customerId, 1, 128) &&
+        isStr(data.customerName, 1, 100) &&
+        isStr(data.title, 3, 140) &&
+        isOptStr(data, 'description', 1500) &&
+        isStr(data.category, 2, 80) &&
+        isStr(data.location, 2, 100) &&
+        isIntRange(data.budgetMinNgn, 0, 100000000) &&
+        isIntRange(data.budgetMaxNgn, 0, 100000000) &&
+        data.budgetMaxNgn >= data.budgetMinNgn &&
+        isOptStr(data, 'preferredDate', 40) &&
+        isOptStr(data, 'preferredTime', 40) &&
+        isOptStr(data, 'requirements', 600) &&
+        data.status in ['DRAFT', 'OPEN', 'RECEIVING_OFFERS', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'DISPUTED'] &&
+        isOptStr(data, 'acceptedProposalId', 128) &&
+        isOptStr(data, 'acceptedProviderId', 128) &&
+        (!('proposalCount' in data) || isIntRange(data.proposalCount, 0, 1000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProposal(data) {
+      return isStr(data.jobId, 1, 128) &&
+        isStr(data.customerId, 1, 128) &&
+        isStr(data.providerId, 1, 128) &&
+        isStr(data.providerName, 1, 100) &&
+        isIntRange(data.proposedPriceNgn, 0, 100000000) &&
+        isStr(data.estimatedTime, 1, 80) &&
+        isOptStr(data, 'solutionDescription', 1000) &&
+        (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+        data.status in ['PENDING', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBooking(data) {
+      return isStr(data.customerId, 1, 128) &&
+        isOptStr(data, 'customerName', 100) &&
+        isStr(data.providerId, 1, 128) &&
+        isOptStr(data, 'providerName', 100) &&
+        isOptStr(data, 'serviceId', 128) &&
+        isStr(data.serviceTitle, 2, 140) &&
+        isOptStr(data, 'pricingMethod', 20) &&
+        isIntRange(data.amountNgn, 0, 100000000) &&
+        isIntRange(data.commissionNgn, 0, 50000000) &&
+        isStr(data.location, 2, 120) &&
+        isStr(data.scheduledDate, 1, 40) &&
+        isStr(data.scheduledTime, 1, 40) &&
+        isOptStr(data, 'bookingType', 20) &&
+        isOptStr(data, 'notes', 600) &&
+        data.status in ['PENDING', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'DISPUTED'] &&
+        data.paymentStatus in ['UNPAID', 'SANDBOX_PAID', 'VERIFIED_PAID', 'REFUNDED'] &&
+        isOptStr(data, 'paymentRef', 120) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRestaurant(data) {
+      return isStr(data.ownerId, 1, 128) &&
+        isStr(data.name, 2, 120) &&
+        isStr(data.cuisine, 2, 80) &&
+        isStr(data.location, 2, 100) &&
+        isIntRange(data.deliveryFeeNgn, 0, 50000) &&
+        (!('etaMinutes' in data) || isIntRange(data.etaMinutes, 5, 240)) &&
+        (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+        data.openNow is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFoodMenu(data) {
+      return isStr(data.restaurantId, 1, 128) &&
+        isStr(data.ownerId, 1, 128) &&
+        isStr(data.name, 2, 120) &&
+        isOptStr(data, 'category', 60) &&
+        isOptStr(data, 'description', 400) &&
+        isIntRange(data.priceNgn, 0, 5000000) &&
+        data.available is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFoodOrder(data) {
+      return isStr(data.customerId, 1, 128) &&
+        isOptStr(data, 'customerName', 100) &&
+        isStr(data.restaurantId, 1, 128) &&
+        isOptStr(data, 'restaurantName', 120) &&
+        isStr(data.ownerId, 1, 128) &&
+        isStr(data.itemsSummary, 1, 600) &&
+        isIntRange(data.itemCount, 1, 100) &&
+        (!('subtotalNgn' in data) || isIntRange(data.subtotalNgn, 0, 50000000)) &&
+        (!('deliveryFeeNgn' in data) || isIntRange(data.deliveryFeeNgn, 0, 100000)) &&
+        isIntRange(data.totalNgn, 0, 50000000) &&
+        isStr(data.deliveryAddress, 3, 200) &&
+        data.status in ['PENDING', 'CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'] &&
+        data.paymentStatus in ['UNPAID', 'SANDBOX_PAID', 'VERIFIED_PAID', 'REFUNDED'] &&
+        isOptStr(data, 'paymentRef', 120) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDelivery(data) {
+      return isStr(data.customerId, 1, 128) &&
+        isOptStr(data, 'customerName', 100) &&
+        isOptStr(data, 'riderId', 128) &&
+        isOptStr(data, 'riderName', 100) &&
+        isStr(data.pickupAddress, 3, 200) &&
+        isStr(data.dropoffAddress, 3, 200) &&
+        isStr(data.parcelDescription, 2, 400) &&
+        isOptStr(data, 'distanceZone', 60) &&
+        isIntRange(data.estimatedFeeNgn, 0, 2000000) &&
+        data.status in ['PENDING', 'ACCEPTED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED'] &&
+        (!('paymentStatus' in data) || data.paymentStatus in ['UNPAID', 'SANDBOX_PAID', 'VERIFIED_PAID']) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data) {
+      return data.participantIds is list &&
+        data.participantIds.size() >= 2 && data.participantIds.size() <= 6 &&
+        data.participantIds[0] is string &&
+        isStr(data.subject, 1, 140) &&
+        isOptStr(data, 'relatedId', 128) &&
+        isOptStr(data, 'lastMessage', 500) &&
+        isOptStr(data, 'lastSenderId', 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return isStr(data.conversationId, 1, 128) &&
+        data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 6 &&
+        data.participantIds[0] is string &&
+        isStr(data.senderId, 1, 128) &&
+        isOptStr(data, 'senderName', 100) &&
+        isStr(data.text, 1, 1500) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPayment(data) {
+      return isStr(data.userId, 1, 128) &&
+        isOptStr(data, 'payeeId', 128) &&
+        data.orderType in ['BOOKING', 'FOOD_ORDER', 'DELIVERY', 'SUBSCRIPTION'] &&
+        isOptStr(data, 'referenceId', 128) &&
+        isStr(data.transactionRef, 4, 120) &&
+        data.gateway in ['PAYSTACK', 'FLUTTERWAVE'] &&
+        isIntRange(data.amountNgn, 0, 100000000) &&
+        isIntRange(data.commissionNgn, 0, 50000000) &&
+        isIntRange(data.netAmountNgn, 0, 100000000) &&
+        data.currency == 'NGN' &&
+        data.mode in ['SANDBOX', 'LIVE'] &&
+        data.status in ['PENDING', 'SANDBOX_COMPLETED', 'VERIFIED', 'REFUNDED', 'FAILED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPayout(data) {
+      return isStr(data.providerId, 1, 128) &&
+        isIntRange(data.amountNgn, 100, 100000000) &&
+        isStr(data.bankLabel, 2, 120) &&
+        isOptStr(data, 'reference', 120) &&
+        data.status in ['PENDING', 'PROCESSING', 'PAID', 'FAILED'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReview(data) {
+      return isStr(data.customerId, 1, 128) &&
+        isStr(data.customerName, 1, 100) &&
+        isStr(data.providerId, 1, 128) &&
+        isOptStr(data, 'bookingId', 128) &&
+        isIntRange(data.rating, 1, 5) &&
+        isStr(data.comment, 2, 800) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return isStr(data.userId, 1, 128) &&
+        isStr(data.title, 1, 120) &&
+        isStr(data.body, 1, 500) &&
+        isStr(data.type, 1, 60) &&
+        isOptStr(data, 'relatedId', 128) &&
+        data.read is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidDispute(data) {
+      return isStr(data.reporterId, 1, 128) &&
+        isStr(data.againstId, 1, 128) &&
+        isOptStr(data, 'relatedType', 40) &&
+        isOptStr(data, 'relatedId', 128) &&
+        isStr(data.reason, 2, 120) &&
+        isStr(data.details, 5, 1000) &&
+        data.status in ['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED'] &&
+        isOptStr(data, 'resolution', 600) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSubscription(data) {
+      return isStr(data.userId, 1, 128) &&
+        data.planTier in ['FREE', 'PROFESSIONAL', 'BUSINESS'] &&
+        isIntRange(data.priceNgn, 0, 5000000) &&
+        data.status in ['ACTIVE', 'SANDBOX_ACTIVE', 'CANCELLED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPromotion(data) {
+      return isStr(data.title, 2, 100) &&
+        isStr(data.description, 2, 400) &&
+        isOptStr(data, 'discountLabel', 40) &&
+        isOptStr(data, 'category', 60) &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAuditLog(data) {
+      return isStr(data.actorId, 1, 128) &&
+        isOptStr(data, 'actorEmail', 160) &&
+        isStr(data.action, 2, 80) &&
+        isStr(data.targetType, 2, 60) &&
+        isStr(data.targetId, 1, 128) &&
+        isStr(data.summary, 2, 400) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPlatformSettings(data) {
+      return isStr(data.brandName, 2, 60) &&
+        isStr(data.city, 2, 60) &&
+        isIntRange(data.commissionPercent, 0, 50) &&
+        isIntRange(data.proPlanNgn, 0, 5000000) &&
+        isIntRange(data.businessPlanNgn, 0, 10000000) &&
+        data.paymentMode in ['SANDBOX', 'LIVE_GATEWAY_PENDING'] &&
+        isOptStr(data, 'supportEmail', 160) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- ADMINS (Read-only trusted lookup) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- USERS (PII isolated to owner or admin) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().role in ['CUSTOMER', 'PROVIDER', 'BUSINESS_OWNER'] &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'location', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'location', 'role', 'roles', 'photoUrl', 'emailVerifiedFlag', 'phoneVerifiedFlag', 'createdAt', 'updatedAt']) &&
+        isValidUser(incoming());
+      allow update: if isValidId(userId) && isValidUser(incoming()) && (
+        isAdmin() ||
+        (isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().role in ['CUSTOMER', 'PROVIDER', 'BUSINESS_OWNER'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'location', 'role', 'roles', 'photoUrl', 'updatedAt']))
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // --- PROVIDER PROFILES (Public non-PII directory) ---
+    match /providerProfiles/{providerId} {
+      allow get: if isValidId(providerId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(providerId) && isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        incoming().verificationStatus in ['UNVERIFIED', 'IDENTITY_PENDING', 'BUSINESS_PENDING'] &&
+        isValidProviderProfile(incoming());
+      allow update: if isValidId(providerId) && isValidProviderProfile(incoming()) && (
+        isAdmin() ||
+        (existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().verificationStatus in [existing().verificationStatus, 'IDENTITY_PENDING', 'BUSINESS_PENDING'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'headline', 'category', 'location', 'bio', 'hourlyRateNgn', 'available', 'portfolioLabels', 'verificationStatus', 'planTier', 'businessId', 'updatedAt']))
+      );
+      allow delete: if isValidId(providerId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- BUSINESSES ---
+    match /businesses/{businessId} {
+      allow get: if isValidId(businessId) && isSignedIn();
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids || isAdmin());
+      allow create: if isValidId(businessId) && isSignedIn() &&
+        incoming().ownerId == request.auth.uid &&
+        (request.auth.uid in incoming().memberUids) &&
+        incoming().verificationStatus in ['UNVERIFIED', 'BUSINESS_PENDING'] &&
+        isValidBusiness(incoming());
+      allow update: if isValidId(businessId) && isValidBusiness(incoming()) && (
+        isAdmin() ||
+        (existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().verificationStatus in [existing().verificationStatus, 'BUSINESS_PENDING'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'location', 'description', 'cacNumber', 'verificationStatus', 'planTier', 'memberUids', 'updatedAt']))
+      );
+      allow delete: if isValidId(businessId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- BUSINESS EMPLOYEES ---
+    match /businessEmployees/{employeeId} {
+      allow get: if isValidId(employeeId) && isSignedIn() && (existing().ownerId == request.auth.uid || isVerifiedEmail(existing().employeeEmail) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(employeeId) && isSignedIn() && incoming().ownerId == request.auth.uid && isValidBusinessEmployee(incoming());
+      allow update: if isValidId(employeeId) && isValidBusinessEmployee(incoming()) && (
+        isAdmin() ||
+        (existing().ownerId == request.auth.uid && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['employeeName', 'roleTitle', 'status', 'updatedAt']))
+      );
+      allow delete: if isValidId(employeeId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- SERVICE CATEGORIES ---
+    match /serviceCategories/{categoryId} {
+      allow get: if isValidId(categoryId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(categoryId) && isAdmin() && isValidServiceCategory(incoming());
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // --- SERVICES ---
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(serviceId) && isSignedIn() && incoming().providerId == request.auth.uid && isValidService(incoming());
+      allow update: if isValidId(serviceId) && isValidService(incoming()) && (
+        isAdmin() ||
+        (existing().providerId == request.auth.uid &&
+          incoming().providerId == existing().providerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['providerName', 'title', 'category', 'subcategory', 'description', 'pricingMethod', 'priceNgn', 'location', 'availability', 'active', 'updatedAt']))
+      );
+      allow delete: if isValidId(serviceId) && (existing().providerId == request.auth.uid || isAdmin());
+    }
+
+    // --- JOB REQUESTS ---
+    match /jobRequests/{jobId} {
+      allow get: if isValidId(jobId) && isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().status in ['OPEN', 'RECEIVING_OFFERS'] ||
+        existing().acceptedProviderId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.status in ['OPEN', 'RECEIVING_OFFERS'] ||
+        resource.data.acceptedProviderId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(jobId) && isSignedIn() &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status in ['DRAFT', 'OPEN'] &&
+        isValidJob(incoming());
+      allow update: if isValidId(jobId) && isValidJob(incoming()) && (
+        isAdmin() ||
+        (existing().customerId == request.auth.uid &&
+          existing().status != 'COMPLETED' &&
+          existing().status != 'CANCELLED' &&
+          incoming().customerId == existing().customerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'location', 'budgetMinNgn', 'budgetMaxNgn', 'preferredDate', 'preferredTime', 'requirements', 'status', 'acceptedProposalId', 'acceptedProviderId', 'proposalCount', 'updatedAt'])) ||
+        (existing().acceptedProviderId == request.auth.uid &&
+          existing().status in ['ACCEPTED', 'IN_PROGRESS'] &&
+          incoming().status in ['IN_PROGRESS', 'COMPLETED'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (isSignedIn() &&
+          existing().status in ['OPEN', 'RECEIVING_OFFERS'] &&
+          incoming().status == 'RECEIVING_OFFERS' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'proposalCount', 'updatedAt']))
+      );
+      allow delete: if isValidId(jobId) && (existing().customerId == request.auth.uid || isAdmin());
+    }
+
+    // --- PROPOSALS ---
+    match /proposals/{proposalId} {
+      allow get: if isValidId(proposalId) && isSignedIn() && (
+        existing().providerId == request.auth.uid ||
+        existing().customerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.providerId == request.auth.uid ||
+        resource.data.customerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(proposalId) && isSignedIn() &&
+        incoming().providerId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        isValidProposal(incoming()) &&
+        exists(/databases/$(database)/documents/jobRequests/$(incoming().jobId));
+      allow update: if isValidId(proposalId) && isValidProposal(incoming()) && (
+        isAdmin() ||
+        (existing().customerId == request.auth.uid &&
+          existing().status == 'PENDING' &&
+          incoming().status in ['ACCEPTED', 'REJECTED'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (existing().providerId == request.auth.uid &&
+          existing().status == 'PENDING' &&
+          incoming().status in ['PENDING', 'WITHDRAWN'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['proposedPriceNgn', 'estimatedTime', 'solutionDescription', 'status', 'updatedAt']))
+      );
+      allow delete: if isValidId(proposalId) && (existing().providerId == request.auth.uid || isAdmin());
+    }
+
+    // --- BOOKINGS ---
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().providerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.providerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(bookingId) && isSignedIn() &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().paymentStatus in ['UNPAID', 'SANDBOX_PAID'] &&
+        isValidBooking(incoming());
+      allow update: if isValidId(bookingId) && isValidBooking(incoming()) && (
+        isAdmin() ||
+        (existing().providerId == request.auth.uid &&
+          existing().status != 'CANCELLED' &&
+          existing().status != 'COMPLETED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (existing().customerId == request.auth.uid &&
+          existing().status != 'CANCELLED' &&
+          incoming().paymentStatus in [existing().paymentStatus, 'SANDBOX_PAID'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'paymentRef', 'notes', 'updatedAt']))
+      );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // --- FOOD RESTAURANTS ---
+    match /foodRestaurants/{restaurantId} {
+      allow get: if isValidId(restaurantId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(restaurantId) && isSignedIn() && incoming().ownerId == request.auth.uid && isValidRestaurant(incoming());
+      allow update: if isValidId(restaurantId) && isValidRestaurant(incoming()) && (
+        isAdmin() ||
+        (existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cuisine', 'location', 'deliveryFeeNgn', 'etaMinutes', 'openNow', 'updatedAt']))
+      );
+      allow delete: if isValidId(restaurantId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- FOOD MENUS ---
+    match /foodMenus/{menuId} {
+      allow get: if isValidId(menuId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(menuId) && isSignedIn() && incoming().ownerId == request.auth.uid && isValidFoodMenu(incoming());
+      allow update: if isValidId(menuId) && isValidFoodMenu(incoming()) && (
+        isAdmin() ||
+        (existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'priceNgn', 'available', 'updatedAt']))
+      );
+      allow delete: if isValidId(menuId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- FOOD ORDERS ---
+    match /foodOrders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(orderId) && isSignedIn() &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().paymentStatus in ['UNPAID', 'SANDBOX_PAID'] &&
+        isValidFoodOrder(incoming());
+      allow update: if isValidId(orderId) && isValidFoodOrder(incoming()) && (
+        isAdmin() ||
+        (existing().ownerId == request.auth.uid &&
+          existing().status != 'DELIVERED' &&
+          existing().status != 'CANCELLED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (existing().customerId == request.auth.uid &&
+          existing().status == 'PENDING' &&
+          incoming().status in ['PENDING', 'CANCELLED'] &&
+          incoming().paymentStatus in [existing().paymentStatus, 'SANDBOX_PAID'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'paymentRef', 'updatedAt']))
+      );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // --- DELIVERY REQUESTS ---
+    match /deliveryRequests/{deliveryId} {
+      allow get: if isValidId(deliveryId) && isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().riderId == request.auth.uid ||
+        existing().status == 'PENDING' ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.riderId == request.auth.uid ||
+        resource.data.status == 'PENDING' ||
+        isAdmin()
+      );
+      allow create: if isValidId(deliveryId) && isSignedIn() &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        isValidDelivery(incoming());
+      allow update: if isValidId(deliveryId) && isValidDelivery(incoming()) && (
+        isAdmin() ||
+        (existing().status == 'PENDING' &&
+          incoming().riderId == request.auth.uid &&
+          incoming().status == 'ACCEPTED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['riderId', 'riderName', 'status', 'updatedAt'])) ||
+        (existing().riderId == request.auth.uid &&
+          existing().status != 'DELIVERED' &&
+          existing().status != 'CANCELLED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (existing().customerId == request.auth.uid &&
+          existing().status == 'PENDING' &&
+          incoming().status == 'CANCELLED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if isValidId(deliveryId) && isAdmin();
+    }
+
+    // --- CONVERSATIONS & MESSAGES ---
+    match /conversations/{conversationId} {
+      allow get: if isValidId(conversationId) && isSignedIn() && (
+        request.auth.uid in existing().participantIds || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.participantIds || isAdmin()
+      );
+      allow create: if isValidId(conversationId) && isSignedIn() &&
+        (request.auth.uid in incoming().participantIds) &&
+        isValidConversation(incoming());
+      allow update: if isValidId(conversationId) && isValidConversation(incoming()) && (
+        isAdmin() ||
+        (request.auth.uid in existing().participantIds &&
+          incoming().participantIds == existing().participantIds &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'updatedAt']))
+      );
+      allow delete: if isValidId(conversationId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow get: if isValidId(conversationId) && isValidId(messageId) && isSignedIn() && (
+          request.auth.uid in existing().participantIds || isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          request.auth.uid in resource.data.participantIds || isAdmin()
+        );
+        allow create: if isValidId(conversationId) && isValidId(messageId) && isSignedIn() &&
+          incoming().conversationId == conversationId &&
+          incoming().senderId == request.auth.uid &&
+          (request.auth.uid in incoming().participantIds) &&
+          isValidMessage(incoming());
+        allow update, delete: if false;
+      }
+    }
+
+    // --- PAYMENTS (Sandbox & Webhook ledger; never LIVE verified from client) ---
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (
+        existing().userId == request.auth.uid || existing().payeeId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || resource.data.payeeId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(paymentId) && isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        incoming().mode == 'SANDBOX' &&
+        incoming().status in ['PENDING', 'SANDBOX_COMPLETED'] &&
+        isValidPayment(incoming());
+      allow update: if isValidId(paymentId) && isValidPayment(incoming()) && isAdmin();
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    // --- PAYOUTS ---
+    match /payouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isSignedIn() && (existing().providerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.providerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(payoutId) && isSignedIn() &&
+        incoming().providerId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        isValidPayout(incoming());
+      allow update: if isValidId(payoutId) && isValidPayout(incoming()) && isAdmin();
+      allow delete: if isValidId(payoutId) && isAdmin();
+    }
+
+    // --- REVIEWS ---
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(reviewId) && isSignedIn() && incoming().customerId == request.auth.uid && isValidReview(incoming());
+      allow update, delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // --- NOTIFICATIONS ---
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming());
+      allow update: if isValidId(notificationId) && isValidNotification(incoming()) && (
+        isAdmin() ||
+        (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read']))
+      );
+      allow delete: if isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- DISPUTES ---
+    match /disputes/{disputeId} {
+      allow get: if isValidId(disputeId) && isSignedIn() && (
+        existing().reporterId == request.auth.uid || existing().againstId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.reporterId == request.auth.uid || resource.data.againstId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(disputeId) && isSignedIn() &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        isValidDispute(incoming());
+      allow update: if isValidId(disputeId) && isValidDispute(incoming()) && isAdmin();
+      allow delete: if isValidId(disputeId) && isAdmin();
+    }
+
+    // --- SUBSCRIPTIONS ---
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(subscriptionId) && isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        incoming().status in ['ACTIVE', 'SANDBOX_ACTIVE'] &&
+        isValidSubscription(incoming());
+      allow update: if isValidId(subscriptionId) && isValidSubscription(incoming()) && (
+        isAdmin() ||
+        (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['planTier', 'priceNgn', 'status', 'updatedAt']))
+      );
+      allow delete: if isValidId(subscriptionId) && isAdmin();
+    }
+
+    // --- PROMOTIONS ---
+    match /promotions/{promotionId} {
+      allow get: if isValidId(promotionId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update, delete: if isValidId(promotionId) && isAdmin();
+    }
+
+    // --- AUDIT LOGS ---
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isSignedIn() && incoming().actorId == request.auth.uid && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // --- PLATFORM SETTINGS ---
+    match /platformSettings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidPlatformSettings(incoming());
+      allow delete: if false;
+    }
+  }
+}

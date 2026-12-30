@@ -1,0 +1,473 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated marketplace user account with multi-role capabilities and Abuja location preference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string", "description": "Nigerian phone number formatted (+234...)" },
+        "location": { "type": "string", "description": "Abuja district" },
+        "role": { "type": "string", "enum": ["CUSTOMER", "PROVIDER", "BUSINESS_OWNER", "BUSINESS_EMPLOYEE", "ADMIN", "SUPPORT"] },
+        "roles": { "type": "array", "description": "Assigned active roles" },
+        "photoUrl": { "type": "string" },
+        "emailVerifiedFlag": { "type": "boolean" },
+        "phoneVerifiedFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "role", "location", "createdAt", "updatedAt"]
+    },
+    "ProviderProfile": {
+      "title": "ProviderProfile",
+      "description": "Public directory listing for an individual or business service provider without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "headline": { "type": "string" },
+        "category": { "type": "string" },
+        "location": { "type": "string" },
+        "bio": { "type": "string" },
+        "hourlyRateNgn": { "type": "integer" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "completedJobs": { "type": "integer" },
+        "verificationStatus": { "type": "string", "enum": ["UNVERIFIED", "IDENTITY_PENDING", "IDENTITY_VERIFIED", "BUSINESS_PENDING", "BUSINESS_VERIFIED"] },
+        "planTier": { "type": "string", "enum": ["FREE", "PROFESSIONAL", "BUSINESS"] },
+        "businessId": { "type": "string" },
+        "available": { "type": "boolean" },
+        "portfolioLabels": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "category", "location", "verificationStatus", "planTier", "available", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Registered business organisation offering services with staff accounts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "location": { "type": "string" },
+        "description": { "type": "string" },
+        "cacNumber": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["UNVERIFIED", "BUSINESS_PENDING", "BUSINESS_VERIFIED"] },
+        "planTier": { "type": "string", "enum": ["FREE", "PROFESSIONAL", "BUSINESS"] },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "location", "verificationStatus", "planTier", "memberUids", "createdAt", "updatedAt"]
+    },
+    "BusinessEmployee": {
+      "title": "BusinessEmployee",
+      "description": "Staff invitation and role record under a business organisation.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "employeeEmail": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "roleTitle": { "type": "string" },
+        "status": { "type": "string", "enum": ["INVITED", "ACTIVE", "SUSPENDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "ownerId", "employeeEmail", "employeeName", "roleTitle", "status", "createdAt", "updatedAt"]
+    },
+    "ServiceCategory": {
+      "title": "ServiceCategory",
+      "description": "Configurable service category taxonomy.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "group": { "type": "string" },
+        "description": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["name", "group", "active"]
+    },
+    "ServiceListing": {
+      "title": "ServiceListing",
+      "description": "Bookable service listing created by a provider or business.",
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string" },
+        "providerName": { "type": "string" },
+        "businessId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "subcategory": { "type": "string" },
+        "description": { "type": "string" },
+        "pricingMethod": { "type": "string", "enum": ["FIXED", "HOURLY", "QUOTE"] },
+        "priceNgn": { "type": "integer" },
+        "location": { "type": "string" },
+        "availability": { "type": "string" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "verificationStatus": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerId", "providerName", "title", "category", "pricingMethod", "priceNgn", "location", "active", "createdAt", "updatedAt"]
+    },
+    "JobRequest": {
+      "title": "JobRequest",
+      "description": "Customer custom job post inviting quotations from matching providers.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "location": { "type": "string" },
+        "budgetMinNgn": { "type": "integer" },
+        "budgetMaxNgn": { "type": "integer" },
+        "preferredDate": { "type": "string" },
+        "preferredTime": { "type": "string" },
+        "requirements": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "OPEN", "RECEIVING_OFFERS", "ACCEPTED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "DISPUTED"] },
+        "acceptedProposalId": { "type": "string" },
+        "acceptedProviderId": { "type": "string" },
+        "proposalCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "customerName", "title", "category", "location", "budgetMinNgn", "budgetMaxNgn", "status", "createdAt", "updatedAt"]
+    },
+    "Proposal": {
+      "title": "Proposal",
+      "description": "Provider quotation submitted in response to a JobRequest.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "providerId": { "type": "string" },
+        "providerName": { "type": "string" },
+        "proposedPriceNgn": { "type": "integer" },
+        "estimatedTime": { "type": "string" },
+        "solutionDescription": { "type": "string" },
+        "rating": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "customerId", "providerId", "providerName", "proposedPriceNgn", "estimatedTime", "status", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Direct service booking or accepted job contract between customer and provider.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "providerId": { "type": "string" },
+        "providerName": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "serviceTitle": { "type": "string" },
+        "pricingMethod": { "type": "string" },
+        "amountNgn": { "type": "integer" },
+        "commissionNgn": { "type": "integer" },
+        "location": { "type": "string" },
+        "scheduledDate": { "type": "string" },
+        "scheduledTime": { "type": "string" },
+        "bookingType": { "type": "string", "enum": ["SCHEDULED", "IMMEDIATE", "QUOTE"] },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "DISPUTED"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "SANDBOX_PAID", "VERIFIED_PAID", "REFUNDED"] },
+        "paymentRef": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "providerId", "serviceTitle", "amountNgn", "commissionNgn", "location", "scheduledDate", "scheduledTime", "status", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "FoodRestaurant": {
+      "title": "FoodRestaurant",
+      "description": "Restaurant or catering vendor listing in Abuja.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "cuisine": { "type": "string" },
+        "location": { "type": "string" },
+        "deliveryFeeNgn": { "type": "integer" },
+        "etaMinutes": { "type": "integer" },
+        "rating": { "type": "number" },
+        "openNow": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "cuisine", "location", "deliveryFeeNgn", "openNow", "createdAt", "updatedAt"]
+    },
+    "FoodMenuItem": {
+      "title": "FoodMenuItem",
+      "description": "Dish or combo available from a restaurant.",
+      "type": "object",
+      "properties": {
+        "restaurantId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "priceNgn": { "type": "integer" },
+        "available": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["restaurantId", "ownerId", "name", "priceNgn", "available", "createdAt", "updatedAt"]
+    },
+    "FoodOrder": {
+      "title": "FoodOrder",
+      "description": "Customer food order separated from service bookings.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "restaurantId": { "type": "string" },
+        "restaurantName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "itemsSummary": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "subtotalNgn": { "type": "integer" },
+        "deliveryFeeNgn": { "type": "integer" },
+        "totalNgn": { "type": "integer" },
+        "deliveryAddress": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "SANDBOX_PAID", "VERIFIED_PAID", "REFUNDED"] },
+        "paymentRef": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "restaurantId", "ownerId", "itemsSummary", "itemCount", "totalNgn", "deliveryAddress", "status", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "DeliveryRequest": {
+      "title": "DeliveryRequest",
+      "description": "Parcel dispatch or errand request in Abuja.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "riderId": { "type": "string" },
+        "riderName": { "type": "string" },
+        "pickupAddress": { "type": "string" },
+        "dropoffAddress": { "type": "string" },
+        "parcelDescription": { "type": "string" },
+        "distanceZone": { "type": "string" },
+        "estimatedFeeNgn": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "PICKED_UP", "IN_TRANSIT", "DELIVERED", "CANCELLED"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "SANDBOX_PAID", "VERIFIED_PAID"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "pickupAddress", "dropoffAddress", "parcelDescription", "estimatedFeeNgn", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Customer-provider conversation thread.",
+      "type": "object",
+      "properties": {
+        "participantIds": { "type": "array" },
+        "participantNames": { "type": "object" },
+        "subject": { "type": "string" },
+        "relatedId": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantIds", "subject", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside a conversation subcollection with denormalized participantIds.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "participantIds", "senderId", "text", "createdAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "NGN payment ledger record supporting Paystack/Flutterwave webhooks or labeled Sandbox mode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "payeeId": { "type": "string" },
+        "orderType": { "type": "string", "enum": ["BOOKING", "FOOD_ORDER", "DELIVERY", "SUBSCRIPTION"] },
+        "referenceId": { "type": "string" },
+        "transactionRef": { "type": "string" },
+        "gateway": { "type": "string", "enum": ["PAYSTACK", "FLUTTERWAVE"] },
+        "amountNgn": { "type": "integer" },
+        "commissionNgn": { "type": "integer" },
+        "netAmountNgn": { "type": "integer" },
+        "currency": { "type": "string" },
+        "mode": { "type": "string", "enum": ["SANDBOX", "LIVE"] },
+        "status": { "type": "string", "enum": ["PENDING", "SANDBOX_COMPLETED", "VERIFIED", "REFUNDED", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderType", "transactionRef", "gateway", "amountNgn", "commissionNgn", "netAmountNgn", "currency", "mode", "status", "createdAt", "updatedAt"]
+    },
+    "PayoutRecord": {
+      "title": "PayoutRecord",
+      "description": "Provider payout request and settlement history.",
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string" },
+        "amountNgn": { "type": "integer" },
+        "bankLabel": { "type": "string" },
+        "reference": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "PROCESSING", "PAID", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerId", "amountNgn", "bankLabel", "status", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer rating and review for a completed service or provider.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "providerId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "customerName", "providerId", "rating", "comment", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User-scoped notification entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "type": { "type": "string" },
+        "relatedId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "type", "read", "createdAt"]
+    },
+    "Dispute": {
+      "title": "Dispute",
+      "description": "Customer or provider complaint/report for admin resolution.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "againstId": { "type": "string" },
+        "relatedType": { "type": "string" },
+        "relatedId": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "UNDER_REVIEW", "RESOLVED", "DISMISSED"] },
+        "resolution": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "againstId", "reason", "details", "status", "createdAt", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Provider subscription plan record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PROFESSIONAL", "BUSINESS"] },
+        "priceNgn": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SANDBOX_ACTIVE", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planTier", "priceNgn", "status", "createdAt", "updatedAt"]
+    },
+    "Promotion": {
+      "title": "Promotion",
+      "description": "Marketplace promotional banner.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "discountLabel": { "type": "string" },
+        "category": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "active", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only platform audit entry.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Global brand and monetization configuration managed by administrators.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string" },
+        "city": { "type": "string" },
+        "commissionPercent": { "type": "integer" },
+        "proPlanNgn": { "type": "integer" },
+        "businessPlanNgn": { "type": "integer" },
+        "paymentMode": { "type": "string", "enum": ["SANDBOX", "LIVE_GATEWAY_PENDING"] },
+        "supportEmail": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "city", "commissionPercent", "proPlanNgn", "businessPlanNgn", "paymentMode", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "Private user account & PII" },
+    "/providerProfiles/{providerId}": { "schema": { "$ref": "#/entities/ProviderProfile" }, "description": "Public provider profiles" },
+    "/businesses/{businessId}": { "schema": { "$ref": "#/entities/Business" }, "description": "Business organisations" },
+    "/businessEmployees/{employeeId}": { "schema": { "$ref": "#/entities/BusinessEmployee" }, "description": "Business staff invites & roles" },
+    "/serviceCategories/{categoryId}": { "schema": { "$ref": "#/entities/ServiceCategory" }, "description": "Service category taxonomy" },
+    "/services/{serviceId}": { "schema": { "$ref": "#/entities/ServiceListing" }, "description": "Bookable service listings" },
+    "/jobRequests/{jobId}": { "schema": { "$ref": "#/entities/JobRequest" }, "description": "Custom customer job requests" },
+    "/proposals/{proposalId}": { "schema": { "$ref": "#/entities/Proposal" }, "description": "Provider quotations on jobs" },
+    "/bookings/{bookingId}": { "schema": { "$ref": "#/entities/Booking" }, "description": "Direct and accepted-quote bookings" },
+    "/foodRestaurants/{restaurantId}": { "schema": { "$ref": "#/entities/FoodRestaurant" }, "description": "Abuja restaurants & vendors" },
+    "/foodMenus/{menuId}": { "schema": { "$ref": "#/entities/FoodMenuItem" }, "description": "Restaurant menu items" },
+    "/foodOrders/{orderId}": { "schema": { "$ref": "#/entities/FoodOrder" }, "description": "Customer food orders" },
+    "/deliveryRequests/{deliveryId}": { "schema": { "$ref": "#/entities/DeliveryRequest" }, "description": "Parcel pickup & dispatch requests" },
+    "/conversations/{conversationId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "Customer-provider conversations" },
+    "/conversations/{conversationId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Messages inside conversation" },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/PaymentRecord" }, "description": "NGN payment records" },
+    "/payouts/{payoutId}": { "schema": { "$ref": "#/entities/PayoutRecord" }, "description": "Provider payout requests" },
+    "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Customer reviews & ratings" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/AppNotification" }, "description": "In-app user notifications" },
+    "/disputes/{disputeId}": { "schema": { "$ref": "#/entities/Dispute" }, "description": "Complaints & dispute tickets" },
+    "/subscriptions/{subscriptionId}": { "schema": { "$ref": "#/entities/Subscription" }, "description": "Provider subscription records" },
+    "/promotions/{promotionId}": { "schema": { "$ref": "#/entities/Promotion" }, "description": "Promotional banners" },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Audit trail" },
+    "/platformSettings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "Global platform configuration" }
+  }
+}

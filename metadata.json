@@ -1,0 +1,6 @@
+{
+  "name": "Service Marketplace",
+  "description": "Universal multi-role service marketplace for Abuja, Nigeria with AI discovery, job requests, bookings, food ordering, deliveries, provider tools, and admin operations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
