@@ -27,6 +27,7 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && (
         isVerifiedEmail('taintunde@gmail.com') ||
+        isVerifiedEmail('jaysungzofficial@gmail.com') ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }

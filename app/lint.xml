@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Pinned toolchain and compatible template dependency versions managed by the build environment -->
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <!-- ic_launcher_artwork.jpg is a foreground layer inside an adaptive icon, not a legacy square launcher icon -->
+    <issue id="IconLauncherShape">
+        <ignore regexp=".*drawable-nodpi/ic_launcher_artwork\.jpg$" />
+    </issue>
+</lint>

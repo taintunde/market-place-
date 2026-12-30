@@ -14,6 +14,13 @@ object AppConfig {
     const val DEFAULT_PRO_PLAN_NGN = 8500L
     const val DEFAULT_BUSINESS_PLAN_NGN = 25000L
     const val ADMIN_EMAIL = "taintunde@gmail.com"
+    val ADMIN_EMAILS = setOf(
+        "taintunde@gmail.com",
+        "jaysungzofficial@gmail.com",
+    )
+
+    fun isAdminEmail(email: String): Boolean =
+        ADMIN_EMAILS.any { it.equals(email.trim(), ignoreCase = true) }
     const val PAYMENT_MODE_SANDBOX = "SANDBOX"
 
     val abujaDistricts = listOf(

@@ -16,6 +16,20 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
+data class PendingSignupProfile(
+    val fullName: String,
+    val phone: String,
+    val state: String,
+    val area: String,
+    val role: String,
+    val category: String = "",
+    val headline: String = "",
+    val bio: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val isGps: Boolean = false,
+)
+
 class MarketplaceRepository(
     val db: FirebaseFirestore,
     private val auth: FirebaseAuth,
@@ -52,20 +66,33 @@ class MarketplaceRepository(
         )
     }
 
-    suspend fun ensureUserAccount(uid: String): Result<Unit> {
+    suspend fun ensureUserAccount(uid: String, signupProfile: PendingSignupProfile? = null): Result<Unit> {
         val path = "users/$uid"
         return try {
             val docRef = db.collection("users").document(uid)
             val snap = docRef.get().await()
+            val safeRole = signupProfile?.role
+                ?.takeIf { it in listOf("CUSTOMER", "PROVIDER", "BUSINESS_OWNER") }
+                ?: "CUSTOMER"
+            val roles = linkedSetOf("CUSTOMER", safeRole).toList()
+            val chosenName = signupProfile?.fullName?.trim()?.take(100)?.takeIf { it.isNotBlank() }
+                ?: currentDisplayName().take(100)
+            val chosenPhone = signupProfile?.phone
+                ?.let { AppConfig.formatNigerianPhone(it).take(30) }
+                .orEmpty()
+            val chosenLocation = signupProfile?.let {
+                com.example.core.NigeriaLocations.formatLabel(it.area, it.state).trim().take(80)
+            }?.takeIf { it.isNotBlank() } ?: AppConfig.abujaDistricts.first()
+
             if (!snap.exists()) {
                 val payload = mapOf(
                     "userId" to uid,
-                    "displayName" to currentDisplayName().take(100),
+                    "displayName" to chosenName,
                     "email" to currentEmail().take(160),
-                    "phone" to "",
-                    "location" to AppConfig.abujaDistricts.first(),
-                    "role" to "CUSTOMER",
-                    "roles" to listOf("CUSTOMER"),
+                    "phone" to chosenPhone,
+                    "location" to chosenLocation,
+                    "role" to safeRole,
+                    "roles" to roles,
                     "photoUrl" to auth.currentUser?.photoUrl?.toString().orEmpty().take(500),
                     "emailVerifiedFlag" to (auth.currentUser?.isEmailVerified == true),
                     "phoneVerifiedFlag" to false,
@@ -73,6 +100,57 @@ class MarketplaceRepository(
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
                 docRef.set(payload).await()
+            } else if (signupProfile != null) {
+                val existingRoles = (snap.get("roles") as? List<*>)
+                    ?.filterIsInstance<String>()
+                    ?.filter { it in listOf("CUSTOMER", "PROVIDER", "BUSINESS_OWNER") }
+                    .orEmpty()
+                val mergedRoles = (linkedSetOf("CUSTOMER") + existingRoles + safeRole).take(6).toList()
+                val updatePayload = mutableMapOf<String, Any>(
+                    "displayName" to chosenName,
+                    "location" to chosenLocation,
+                    "role" to safeRole,
+                    "roles" to mergedRoles,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+                if (chosenPhone.isNotBlank()) {
+                    updatePayload["phone"] = chosenPhone
+                }
+                docRef.update(updatePayload).await()
+            }
+
+            // Automatically publish initial provider directory listing for Providers / Businesses
+            if (signupProfile != null && safeRole in listOf("PROVIDER", "BUSINESS_OWNER") &&
+                (signupProfile.headline.isNotBlank() || signupProfile.category.isNotBlank() || signupProfile.bio.isNotBlank())
+            ) {
+                val proRef = db.collection("providerProfiles").document(uid)
+                val proSnap = proRef.get().await()
+                val chosenCategory = signupProfile.category.trim().take(80).ifBlank { "Home Services" }
+                val chosenHeadline = signupProfile.headline.trim().take(140)
+                val chosenBio = signupProfile.bio.trim().take(600)
+                val safeDisplayName = chosenName.let { if (it.length >= 2) it else "Marketplace Pro" }
+                if (!proSnap.exists()) {
+                    proRef.set(
+                        mapOf(
+                            "userId" to uid,
+                            "displayName" to safeDisplayName,
+                            "headline" to chosenHeadline,
+                            "category" to chosenCategory,
+                            "location" to chosenLocation.let { if (it.length >= 2) it else "Wuse II" },
+                            "bio" to chosenBio,
+                            "hourlyRateNgn" to 0L,
+                            "rating" to 0.0,
+                            "reviewCount" to 0L,
+                            "completedJobs" to 0L,
+                            "verificationStatus" to "UNVERIFIED",
+                            "planTier" to "FREE",
+                            "available" to true,
+                            "portfolioLabels" to emptyList<String>(),
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        )
+                    ).await()
+                }
             }
             Result.success(Unit)
         } catch (e: CancellationException) {

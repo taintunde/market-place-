@@ -62,11 +62,20 @@ private fun AppRoot() {
     val auth = remember { Firebase.auth }
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
     val user = currentUser
+    var pendingSignup by remember { mutableStateOf<PendingSignupProfile?>(null) }
 
     if (user == null) {
-        AuthScreen(onAuthSuccess = {})
+        AuthScreen(
+            onPrepareSignup = { signup -> pendingSignup = signup },
+            onAuthSuccess = {},
+            onAuthReset = { pendingSignup = null },
+        )
     } else {
         key(user.uid) {
+            val capturedSignup = remember(user.uid) { pendingSignup }
+            LaunchedEffect(user.uid) {
+                pendingSignup = null
+            }
             val vm: MarketplaceViewModel = viewModel(
                 key = user.uid,
                 factory = viewModelFactory {
@@ -82,6 +91,7 @@ private fun AppRoot() {
                             opsRepo = OperationsRepository(db, Firebase.auth),
                             adminRepo = AdminRepository(db, Firebase.auth),
                             aiRepo = AiDiscoveryRepository(),
+                            initialSignup = capturedSignup,
                         )
                     }
                 }

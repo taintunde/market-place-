@@ -10,6 +10,7 @@ import android.location.Geocoder
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.example.BuildConfig
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -115,14 +116,14 @@ object LocationHelper {
         label: String,
     ) {
         val encodedLabel = Uri.encode(label)
-        val geoUri = Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude($encodedLabel)")
+        val geoUri = "geo:$latitude,$longitude?q=$latitude,$longitude($encodedLabel)".toUri()
         val mapIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
             setPackage("com.google.android.apps.maps")
         }
         try {
             context.startActivity(mapIntent)
         } catch (_: ActivityNotFoundException) {
-            val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$latitude,$longitude")
+            val webUri = "https://www.google.com/maps/search/?api=1&query=$latitude,$longitude".toUri()
             runCatching {
                 context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
             }
@@ -137,7 +138,7 @@ object LocationHelper {
     ) {
         val orig = Uri.encode(if (originQuery.contains("Nigeria", ignoreCase = true)) originQuery else "$originQuery, Nigeria")
         val dest = Uri.encode(if (destinationQuery.contains("Nigeria", ignoreCase = true)) destinationQuery else "$destinationQuery, Nigeria")
-        val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=$orig&destination=$dest&travelmode=driving")
+        val webUri = "https://www.google.com/maps/dir/?api=1&origin=$orig&destination=$dest&travelmode=driving".toUri()
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
         }

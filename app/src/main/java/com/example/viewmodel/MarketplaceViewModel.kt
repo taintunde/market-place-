@@ -25,10 +25,11 @@ class MarketplaceViewModel(
     private val opsRepo: OperationsRepository,
     private val adminRepo: AdminRepository,
     private val aiRepo: AiDiscoveryRepository,
+    initialSignup: PendingSignupProfile? = null,
 ) : ViewModel() {
 
     val isAdminAccount: Boolean =
-        isEmailVerified && userEmail.equals(AppConfig.ADMIN_EMAIL, ignoreCase = true)
+        isEmailVerified && AppConfig.isAdminEmail(userEmail)
 
     private val _workspaceMode = MutableStateFlow(WorkspaceMode.CUSTOMER)
     val workspaceMode: StateFlow<WorkspaceMode> = _workspaceMode.asStateFlow()
@@ -64,8 +65,23 @@ class MarketplaceViewModel(
     val activeConversation: StateFlow<Conversation?> = _activeConversation.asStateFlow()
 
     init {
+        if (initialSignup != null) {
+            _selectedState.value = initialSignup.state
+            _selectedDistrict.value = initialSignup.area
+            _selectedCoords.value = if (initialSignup.latitude != null && initialSignup.longitude != null) {
+                initialSignup.latitude to initialSignup.longitude
+            } else {
+                NigeriaLocations.coordinatesForText(NigeriaLocations.formatLabel(initialSignup.area, initialSignup.state))
+            }
+            _isGpsLocation.value = initialSignup.isGps
+            _workspaceMode.value = when (initialSignup.role) {
+                "PROVIDER" -> WorkspaceMode.PROVIDER
+                "BUSINESS_OWNER" -> WorkspaceMode.BUSINESS
+                else -> WorkspaceMode.CUSTOMER
+            }
+        }
         viewModelScope.launch {
-            repo.ensureUserAccount(currentUserId)
+            repo.ensureUserAccount(currentUserId, initialSignup)
                 .onFailure { emitToast("Could not sync account: ${it.localizedMessage}") }
         }
     }

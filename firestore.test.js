@@ -11,6 +11,7 @@ const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
 const ALICE_UID = "alice_123";
 const BOB_UID = "bob_456";
 const ADMIN_EMAIL = "taintunde@gmail.com";
+const MGMT_ADMIN_EMAIL = "jaysungzofficial@gmail.com";
 
 const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
 const emulatorPort = parseInt(emulatorPortStr, 10);
@@ -230,4 +231,12 @@ test("Admin checks enforce email_verified == true", async () => {
       updatedAt: now,
     })
   );
+
+  // Management admin email check (requires verified email claim)
+  const spoofMgmt = testEnv.authenticatedContext("spoof_mgmt", { email: MGMT_ADMIN_EMAIL, email_verified: false }).firestore();
+  const realMgmt = testEnv.authenticatedContext("mgmt_1", { email: MGMT_ADMIN_EMAIL, email_verified: true }).firestore();
+
+  await assertFails(spoofMgmt.collection("users").get());
+  await assertSucceeds(realMgmt.collection("users").get());
+  await assertSucceeds(realMgmt.collection("platformSettings").doc("global").get());
 });
